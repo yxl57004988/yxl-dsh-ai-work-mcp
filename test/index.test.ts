@@ -8,6 +8,7 @@ import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
 import { AiworkAuthRemote } from '../src/remote.js'
 import {
   apply,
+  browserLaunchCommand,
   expandHome,
   inject,
   name,
@@ -77,6 +78,23 @@ describe('插件形状', () => {
     const instance = Object.create(AiworkAuthRemote.prototype) as object
     expect(remoteMethods(instance).map((marker) => marker.method))
       .toEqual(['status', 'beginAuthorization', 'completeAuthorization', 'verify'])
+  })
+})
+
+describe('openBrowser 的 Windows 启动参数', () => {
+  it('不经过 cmd，完整保留 OAuth URL 的 & 查询参数', () => {
+    const url = 'https://example.invalid/api/ai/authorize?response_type=code&client_id=c&redirect_uri=http%3A%2F%2F127.0.0.1%3A1234%2Fcallback&scope=report.read+task.read&state=abc&code_challenge=xyz&code_challenge_method=S256'
+    const launch = browserLaunchCommand('win32', url)
+    expect(launch.command).toBe('rundll32.exe')
+    expect(launch.args).toContain(url)
+    expect(launch.args[0]).toBe('url.dll,FileProtocolHandler')
+    expect(launch.args.join(' ')).toContain('&scope=report.read+task.read')
+  })
+
+  it('macOS / Linux 使用系统 opener 并传完整 URL', () => {
+    const url = 'https://example.invalid/authorize?a=1&b=2'
+    expect(browserLaunchCommand('darwin', url)).toEqual({ command: 'open', args: [url] })
+    expect(browserLaunchCommand('linux', url)).toEqual({ command: 'xdg-open', args: [url] })
   })
 })
 

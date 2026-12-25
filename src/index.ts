@@ -29,6 +29,7 @@ import {
 } from './remote.js'
 import {
   beginAuthorization,
+  browserLaunchCommand,
   discoverEndpoints,
   exchangeCode,
   openBrowser,
@@ -50,6 +51,7 @@ export { TokenManager, readTokens, readTokensSafe, writeTokens } from './oauth.j
 export type { StoredTokens, RefreshOutcome, TokenOptions, AuthState } from './oauth.js'
 export {
   beginAuthorization,
+  browserLaunchCommand,
   discoverEndpoints,
   exchangeCode,
   openBrowser,

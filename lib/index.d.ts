@@ -444,11 +444,24 @@ export declare function registerClient(registrationEndpoint: string, redirectUri
   scope: string;
 }): Promise<string>;
 /**
- * 在浏览器里打开一个 URL。
+ * 生成“用默认浏览器打开 URL”的进程调用参数。
  *
- * 用 `cmd /c start` 而不是 `start`：Windows 上 `start` 是 cmd 的内建命令，
- * 不是可执行文件，直接 spawn 会 ENOENT。
- * @param url - 要打开的地址。
+ * Windows 不能走 `cmd /c start <url>`：OAuth URL 里的 `&scope=...&state=...`
+ * 会被 cmd 当成命令分隔符，浏览器只收到第一个参数（`?response_type=code`），
+ * 后续 client_id / redirect_uri / state / PKCE 全丢。改为直接 spawn
+ * `rundll32 url.dll,FileProtocolHandler <完整 url>`，URL 作为独立参数传给进程，
+ * 不经过任何 shell，`&` 等查询串字符原样保留。
+ * @param platform - `process.platform`（测试可注入）。
+ * @param url - 要打开的完整地址。
+ * @returns 要执行的命令与参数。
+ */
+export declare function browserLaunchCommand(platform: NodeJS.Platform, url: string): {
+  command: string;
+  args: string[];
+};
+/**
+ * 在浏览器里打开一个 URL。
+ * @param url - 要打开的地址（必须包含完整查询串）。
  */
 export declare function openBrowser(url: string): void;
 /**

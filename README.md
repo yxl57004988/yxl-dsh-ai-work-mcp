@@ -138,7 +138,7 @@ DSH 的 value schema DSL 只接受 `type`、`enum`、`const`、`items`、`proper
 ```powershell
 pnpm install
 pnpm typecheck
-pnpm test        # 39 项（含运行中授权后心跳启动/定时刷新的集成测试、Remote 标记检查）
+pnpm test        # 41 项（含运行中授权后心跳启动/定时刷新的集成测试、Remote 标记与浏览器参数检查）
 pnpm build       # 产出 lib/index.js、lib/index.d.ts、lib/client.js 与 source map
 pnpm smoke       # 校验 host 与 client 产物形状
 node verify-logic.mjs
