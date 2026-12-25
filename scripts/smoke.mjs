@@ -17,6 +17,7 @@ import { pathToFileURL } from 'node:url'
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const pluginDir = process.argv[2]
@@ -160,13 +161,47 @@ if (!clientEntry) {
 } else if (!await exists(join(pluginDir, clientEntry))) {
   bad(`client 入口不存在：${clientEntry}`)
 } else {
-  const client = await import(pathToFileURL(join(pluginDir, clientEntry)).href)
-  if (typeof client.apply !== 'function') bad('client 缺具名导出 apply')
-  else ok('具名导出 apply')
-  if (typeof client.name !== 'string') bad('client 缺具名导出 name')
-  else ok(`name = ${client.name}`)
-  if (!manifest.dsh?.client) notes.push('有 client 入口但 manifest 未声明 dsh.client')
-  else ok(`dsh.client.platform = ${manifest.dsh.client.platform ?? '(未写)'}`)
+  const code = await readFile(join(pluginDir, clientEntry), 'utf8')
+  let registered
+  try {
+    vm.runInNewContext(code, {
+      window: { __ModuleLoader__: { load(entry) { registered = entry } } },
+      console, setTimeout, clearTimeout, URL, URLSearchParams,
+    })
+  } catch (error) {
+    bad(`client bundle 执行失败：${error.message}`)
+  }
+  if (registered === undefined || typeof registered.factory !== 'function') {
+    bad('client 没有调用 window.__ModuleLoader__.load({ id, factory })')
+  } else if (registered.id !== manifest.name) {
+    bad(`client bundle id 与包名不一致：${registered.id} !== ${manifest.name}`)
+  } else {
+    ok(`client bundle id = ${manifest.name}`)
+    const fakeReact = {
+      createElement: () => ({}),
+      useState: (value) => [typeof value === 'function' ? value() : value, () => {}],
+      useEffect: () => {},
+      useRef: (value) => ({ current: value }),
+      useMemo: (fn) => fn(),
+      useCallback: (fn) => fn,
+      useSyncExternalStore: (_subscribe, snapshot) => snapshot(),
+      Fragment: 'Fragment',
+    }
+    try {
+      const client = registered.factory((id) => {
+        if (id === 'react') return fakeReact
+        throw new Error(`client top-level required unsupported module ${id}`)
+      })
+      if (typeof client.apply !== 'function') bad('client 缺具名导出 apply')
+      else ok('具名导出 apply')
+      if (!Array.isArray(client.inject)) bad('client 缺 inject 数组')
+      else ok(`client inject = [${client.inject.join(', ')}]`)
+      if (!manifest.dsh?.client) notes.push('有 client 入口但 manifest 未声明 dsh.client')
+      else ok(`dsh.client.platform = ${manifest.dsh.client.platform ?? '(未写)'}`)
+    } catch (error) {
+      bad(`client factory 执行失败：${error.message}`)
+    }
+  }
 }
 
 // --- 汇总 ----------------------------------------------------------------

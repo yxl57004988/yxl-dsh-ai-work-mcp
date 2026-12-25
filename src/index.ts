@@ -22,6 +22,12 @@ import { Config, resolveOptions, type Options, type PluginConfig } from './confi
 import { McpHttpClient, renderResult, type McpTool } from './mcp.js'
 import { TokenManager } from './oauth.js'
 import {
+  AiworkAuthRemote,
+  type AiworkAuthActions,
+  type AiworkStatusView,
+  type AiworkVerifyView,
+} from './remote.js'
+import {
   beginAuthorization,
   discoverEndpoints,
   exchangeCode,
@@ -51,6 +57,13 @@ export {
   registerClient,
 } from './authorize.js'
 export type { TokenSet, PendingAuthorization } from './authorize.js'
+export type {
+  AiworkAuthActions,
+  AiworkAuthorizeView,
+  AiworkCompleteView,
+  AiworkStatusView,
+  AiworkVerifyView,
+} from './remote.js'
 
 /** 凭据不可用时也一律注册的工具名（它们不依赖 token）。 */
 export const AUTH_TOOL_AUTHORIZE = 'aiwork_authorize'
@@ -288,23 +301,27 @@ export function apply(ctx: Context, config: Partial<PluginConfig> | undefined): 
   /** 定时刷新/重连心跳（凭据就绪后才启动；启动后保持幂等）。 */
   let heartbeatTimer: ReturnType<typeof setInterval> | undefined
 
-  const client = new McpHttpClient({
+  const refreshAfterUnauthorized = async (): Promise<boolean> => {
+    try {
+      const outcome = await tokens.ensureFresh(true)
+      console.warn(
+        `[yxl-dsh-ai-work-mcp] 收到 401，已强制刷新 token（新到期 ${new Date(outcome.expiresAt * 1000).toLocaleString()}）`,
+      )
+      return true
+    } catch (error) {
+      console.error(`[yxl-dsh-ai-work-mcp] 401 后刷新失败：${error instanceof Error ? error.message : String(error)}`)
+      return false
+    }
+  }
+
+  const makeClient = (): McpHttpClient => new McpHttpClient({
     url: options.mcpUrl,
     timeoutMs: options.requestTimeoutMs,
     getToken: async () => (await tokens.ensureFresh()).accessToken,
-    onUnauthorized: async () => {
-      try {
-        const outcome = await tokens.ensureFresh(true)
-        console.warn(
-          `[yxl-dsh-ai-work-mcp] 收到 401，已强制刷新 token（新到期 ${new Date(outcome.expiresAt * 1000).toLocaleString()}）`,
-        )
-        return true
-      } catch (error) {
-        console.error(`[yxl-dsh-ai-work-mcp] 401 后刷新失败：${error instanceof Error ? error.message : String(error)}`)
-        return false
-      }
-    },
+    onUnauthorized: refreshAfterUnauthorized,
   })
+
+  const client = makeClient()
 
   /** 开始一次重新授权（注册 client、起回调、开浏览器）。 */
   const startAuthorization = async (open: boolean): Promise<PendingAuthorization> => {
@@ -606,6 +623,82 @@ export function apply(ctx: Context, config: Partial<PluginConfig> | undefined): 
     }, options.refreshIntervalMs)
     // 别让定时器把进程钉住（harness 退出时要能干净结束）。
     heartbeatTimer.unref?.()
+  }
+
+  /** 给设置页用的状态快照（不含完整 token）。 */
+  const authStatusView = (): AiworkStatusView => {
+    const snapshot = tokens.snapshot
+    return {
+      state: tokens.state,
+      reason: tokens.stateReason ?? null,
+      expiresAt: snapshot?.expiresAt ?? null,
+      expiresInSeconds: snapshot === undefined ? null : tokens.secondsToExpiry,
+      tokenHint: snapshot === undefined || snapshot.accessToken.length === 0
+        ? null
+        : `${snapshot.accessToken.slice(0, 4)}…${snapshot.accessToken.slice(-4)}`,
+      authFile: options.authFile,
+      mcpUrl: options.mcpUrl,
+      refreshAheadSeconds: options.refreshAheadSeconds,
+      refreshIntervalMs: options.refreshIntervalMs,
+      heartbeatActive: heartbeatTimer !== undefined,
+      registeredTools: toolNameMap.size,
+      pendingAuthorization: pending !== undefined,
+      approvalToolCount: options.approvalTools.size,
+      unknownToolPolicy: options.unknownToolPolicy,
+    }
+  }
+
+  /**
+   * 用当前凭据实际请求一次 MCP（initialize + tools/list），不是只看本地到期时间。
+   * 失败原因会返回给设置页，不抛到界面上变成无声错误。
+   */
+  const verifyConnection = async (): Promise<AiworkVerifyView> => {
+    const started = Date.now()
+    try {
+      const verifier = makeClient()
+      const info = await verifier.initialize()
+      const tools = await verifier.listTools()
+      const serverName = (info.serverInfo as { name?: unknown } | undefined)?.name
+      return {
+        ok: true,
+        message:
+          `令牌有效，MCP 连接正常` +
+          `${typeof serverName === 'string' && serverName.length > 0 ? `（${serverName}）` : ''}`,
+        durationMs: Date.now() - started,
+        toolCount: tools.length,
+        status: authStatusView(),
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : String(error),
+        durationMs: Date.now() - started,
+        toolCount: 0,
+        status: authStatusView(),
+      }
+    }
+  }
+
+  const authActions: AiworkAuthActions = {
+    status: authStatusView,
+    beginAuthorization: async (open) => {
+      const created = await startAuthorization(open === true)
+      return { url: created.url, redirectUri: created.redirectUri }
+    },
+    completeAuthorization: async (timeoutSeconds) => {
+      const seconds = typeof timeoutSeconds === 'number' && Number.isFinite(timeoutSeconds) && timeoutSeconds > 0
+        ? Math.min(Math.floor(timeoutSeconds), 300)
+        : 60
+      const result = await finishAuthorization(seconds * 1000)
+      return { ok: result.ok, message: result.message, status: authStatusView() }
+    },
+    verify: verifyConnection,
+  }
+
+  // 真实 Cordis 上下文里注册给设置页的 Remote；单元测试的假上下文不需要它。
+  const mountPlugin = (ctx as unknown as { plugin?: (plugin: unknown, config?: unknown) => unknown }).plugin
+  if (typeof mountPlugin === 'function') {
+    mountPlugin.call(ctx, AiworkAuthRemote, authActions)
   }
 
   // 审批门：按 MCP 原始名判断，前缀改了也不会漏判。

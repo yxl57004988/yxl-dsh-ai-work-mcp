@@ -27,6 +27,9 @@
       "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
     },
+    "./client": {
+      "default": "./lib/client.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -39,10 +42,18 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-api-remotes"
+      ]
     }
   },
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown && node scripts/build-client.mjs",
     "watch": "tsdown --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -56,11 +67,13 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.2.1",
-    "@deepseek-ai/dsh-tools": "^0.3.0-rc.5"
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.5",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-alpha.1 <0.4.0-0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.1",
     "@deepseek-ai/dsh-tools": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.5",
     "@types/node": "^22.0.0",
     "tsdown": "0.23.0",
     "typescript": "^6.0.3",

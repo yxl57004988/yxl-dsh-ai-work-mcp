@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
+import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
+import { AiworkAuthRemote } from '../src/remote.js'
 import {
   apply,
   expandHome,
@@ -69,6 +71,12 @@ describe('插件形状', () => {
   it('暴露 Loader 需要的具名导出', () => {
     expect(name).toBe('yxl-dsh-ai-work-mcp')
     expect(inject).toContain('tools')
+  })
+
+  it('aiworkAuth Remote 暴露设置页需要的四个方法', () => {
+    const instance = Object.create(AiworkAuthRemote.prototype) as object
+    expect(remoteMethods(instance).map((marker) => marker.method))
+      .toEqual(['status', 'beginAuthorization', 'completeAuthorization', 'verify'])
   })
 })
 

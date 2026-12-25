@@ -18,6 +18,9 @@ importers:
       '@deepseek-ai/dsh-tools':
         specifier: 0.3.0-rc.5
         version: 0.3.0-rc.5(d8d54c066578c93aec5176dee193d706)
+      '@deepseek-ai/dsh-typert-protocol':
+        specifier: 0.3.0-rc.5
+        version: 0.3.0-rc.5(@deepseek-ai/cordis@4.2.1)(@deepseek-ai/dsh-error@0.3.0-rc.5(@deepseek-ai/cordis@4.2.1))
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.5

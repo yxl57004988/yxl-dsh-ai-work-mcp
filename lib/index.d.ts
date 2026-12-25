@@ -1,4 +1,5 @@
 import z from "@deepseek-ai/schemastery";
+import { TypertRemoteService } from "@deepseek-ai/dsh-typert-protocol";
 import { Context } from "@deepseek-ai/cordis";
 //#region src/config.d.ts
 /**
@@ -469,6 +470,51 @@ export declare function exchangeCode(tokenEndpoint: string, params: {
   clientId: string;
 }): Promise<TokenSet>;
 //#endregion
+//#region src/remote.d.ts
+/** 环境/凭据状态（跨 RPC 只传纯 JSON，不含完整 token）。 */
+interface AiworkStatusView {
+  state: string;
+  reason: string | null;
+  expiresAt: number | null;
+  expiresInSeconds: number | null;
+  tokenHint: string | null;
+  authFile: string;
+  mcpUrl: string;
+  refreshAheadSeconds: number;
+  refreshIntervalMs: number;
+  heartbeatActive: boolean;
+  registeredTools: number;
+  pendingAuthorization: boolean;
+  approvalToolCount: number;
+  unknownToolPolicy: string;
+}
+/** 发起授权后的返回值。 */
+interface AiworkAuthorizeView {
+  url: string;
+  redirectUri: string;
+}
+/** 完成授权后的返回值。 */
+interface AiworkCompleteView {
+  ok: boolean;
+  message: string;
+  status: AiworkStatusView;
+}
+/** 验证令牌/连接的结果。 */
+interface AiworkVerifyView {
+  ok: boolean;
+  message: string;
+  durationMs: number;
+  toolCount: number;
+  status: AiworkStatusView;
+}
+/** Host 侧提供的动作实现。 */
+interface AiworkAuthActions {
+  status: () => AiworkStatusView;
+  beginAuthorization: (open: boolean) => Promise<AiworkAuthorizeView>;
+  completeAuthorization: (timeoutSeconds: number) => Promise<AiworkCompleteView>;
+  verify: () => Promise<AiworkVerifyView>;
+}
+//#endregion
 //#region src/index.d.ts
 /** Loader 条目的显示名。 */
 export declare const name = "yxl-dsh-ai-work-mcp";
@@ -527,5 +573,5 @@ export declare function toolBlueprint(tool: McpTool, options: Options): {
  */
 export declare function apply(ctx: Context, config: Partial<PluginConfig> | undefined): void;
 //#endregion
-export type { AuthState, McpCallResult, McpContent, McpTool, PendingAuthorization, PluginConfig, RefreshOutcome, StoredTokens, TokenOptions, TokenSet };
+export type { AiworkAuthActions, AiworkAuthorizeView, AiworkCompleteView, AiworkStatusView, AiworkVerifyView, AuthState, McpCallResult, McpContent, McpTool, PendingAuthorization, PluginConfig, RefreshOutcome, StoredTokens, TokenOptions, TokenSet };
 //# sourceMappingURL=index.d.ts.map
