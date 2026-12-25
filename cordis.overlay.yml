@@ -1,0 +1,15 @@
+# 开发期 overlay —— 用 `dsh web --patch <此文件>` 装载。
+#
+# 与 cordis.patch.yml 的区别：
+#   * cordis.patch.yml 是【组合包层】，只有 profile 的 dsh.profile.bundles 列出本包时才生效；
+#   * 本文件是【argv overlay】，最后应用、优先级最高，且不写进任何 profile。
+#
+# 两条硬要求：
+#   1. 路径必须是绝对路径（patch 不改变 loader 解析模块所用的 profile 目录）；
+#   2. 指向【构建产物】——DSH 加载的是 package.json 的 main/exports，不是 src/。
+#      改完源码先 `pnpm build`（或让 `pnpm watch` 跑着）再重启 dsh web。
+#
+# 换了机器请同步改下面的绝对路径。
+- insert:
+    - id: yxl-dsh-ai-work-mcp
+      name: 'D:/www/dsh-plugins/yxl-dsh-ai-work-mcp/lib/index.js'

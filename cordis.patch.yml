@@ -1,0 +1,10 @@
+# 本组合包（bundle）的配置层。
+#
+# 当某个 profile 的 dsh.profile.bundles 里列出本包时，这个 patch 会被应用。
+# 行按【包名】引用插件，这样无论从 profile 还是从本地 checkout 安装，
+# Node 的模块解析都能找到 lib/index.js（package.json 的 main）。
+#
+# 包名即 profile 条目的 name；本地 checkout 安装也靠它解析 lib/index.js。
+- insert:
+    - id: yxl-dsh-ai-work-mcp
+      name: 'yxl-dsh-ai-work-mcp'

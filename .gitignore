@@ -1,0 +1,20 @@
+# 依赖与本地缓存
+node_modules/
+.pnpm-home/
+.pnpm-store/
+coverage/
+
+# 构建中间产物（lib/ 需要提交：GitHub 安装直接使用构建产物）
+dist/
+*.tsbuildinfo
+*.log
+
+# 本地凭据 / 环境
+.env
+.env.*
+*.local.yml
+.credentials.json
+
+# 系统文件
+.DS_Store
+Thumbs.db
